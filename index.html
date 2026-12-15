@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c0b">
+<meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="নামায">
+<title>নামাযের হিসাব</title>
+<style>
+  :root{
+    --bg:#0a0c0b; --card:#131817; --card2:#192020; --line:#252e2b;
+    --ink:#e9efec; --muted:#8a9a93;
+    --green:#12805e; --green-l:#1fb386; --gold:#d4af37; --yellow:#ffd60a;
+    --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth;color-scheme:dark}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Hind Siliguri","Noto Sans Bengali","Kalpurush","SolaimanLipi",system-ui,sans-serif;
+    line-height:1.5;padding-bottom:max(24px,env(safe-area-inset-bottom));
+  }
+
+  /* ---------- হেডার ---------- */
+  header{
+    position:relative;overflow:hidden;color:#fff;text-align:center;
+    padding:30px 16px 56px;
+    background:
+      radial-gradient(circle at 15% 20%,rgba(212,175,55,.18),transparent 42%),
+      radial-gradient(circle at 90% 0%,rgba(31,179,134,.14),transparent 38%),
+      linear-gradient(160deg,#050706 0%,#0c2a21 100%);
+    border-bottom:1px solid #1d2a25;
+  }
+  header::after{
+    content:"";position:absolute;inset:0;opacity:.045;
+    background-image:
+      linear-gradient(45deg,#fff 25%,transparent 25%,transparent 75%,#fff 75%),
+      linear-gradient(45deg,#fff 25%,transparent 25%,transparent 75%,#fff 75%);
+    background-size:28px 28px;background-position:0 0,14px 14px;pointer-events:none;
+  }
+  .bismillah{font-size:1.05rem;color:var(--gold);letter-spacing:.5px;margin-bottom:6px;position:relative;z-index:1}
+  h1{margin:0;font-size:1.75rem;font-weight:700;position:relative;z-index:1}
+  .sub{margin-top:4px;font-size:.92rem;opacity:.75;position:relative;z-index:1}
+  .divider{width:64px;height:3px;border-radius:3px;background:var(--gold);margin:12px auto 0;position:relative;z-index:1}
+
+  main{max-width:640px;margin:-34px auto 0;padding:0 14px;position:relative;z-index:2}
+  .card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:18px;margin-bottom:16px;border:1px solid var(--line)}
+  .card h2{margin:0 0 14px;font-size:1.08rem;font-weight:700;color:#f3f6f4;display:flex;align-items:center;gap:8px}
+  .card h2::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--gold)}
+
+  /* ---------- নামায তালিকা ---------- */
+  .plist{list-style:none;margin:0;padding:0}
+  .plist li{border-bottom:1px solid var(--line)}
+  .plist li:last-child{border-bottom:none}
+  .prow{
+    display:flex;align-items:center;gap:14px;width:100%;padding:13px 4px;cursor:pointer;
+    background:none;border:0;font:inherit;color:inherit;text-align:left;
+  }
+  .serial{
+    flex:0 0 36px;height:36px;border-radius:50%;display:grid;place-items:center;
+    background:var(--card2);color:var(--green-l);font-weight:700;transition:.2s;border:1px solid var(--line);
+  }
+  .pname{flex:1;font-size:1.12rem;font-weight:600;color:var(--ink);transition:color .2s}
+  .box{
+    flex:0 0 32px;height:32px;border-radius:10px;border:2px solid #3b4742;background:#0d1110;
+    display:grid;place-items:center;transition:.2s;
+  }
+  .box svg{width:18px;height:18px;stroke:#fff;stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .25s .05s}
+  .prow.on .serial{background:var(--green);color:#fff;border-color:var(--green)}
+  .prow.on .box{background:var(--green);border-color:var(--green)}
+  .prow.on .box svg{stroke-dashoffset:0}
+  .prow.on .pname{color:var(--yellow)}      /* টিক দিলে শুধু লেখা হলুদ */
+  .prow:active .box{transform:scale(.92)}
+
+  .datebar{
+    margin-top:14px;padding-top:14px;border-top:1px dashed #2f3a36;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+  }
+  .datebar label{font-weight:600;color:#f3f6f4}
+  input[type=date],input[type=password]{
+    font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#0d1110;color:var(--ink);
+    min-width:170px;
+  }
+  input:focus{outline:none;border-color:var(--green-l);box-shadow:0 0 0 3px rgba(31,179,134,.15)}
+  .saved{font-size:.82rem;color:var(--green-l);height:18px;margin-top:8px;text-align:right;opacity:0;transition:opacity .3s}
+  .saved.show{opacity:1}
+
+  /* ---------- লুকানো অংশের ছোট নাম ---------- */
+  .owner{text-align:center;margin:2px 0 18px}
+  .owner button{
+    background:none;border:0;font:inherit;font-size:.72rem;letter-spacing:1.2px;color:#5d6b65;cursor:pointer;
+    padding:6px 10px;border-radius:8px;
+  }
+  .owner button:active{color:var(--gold)}
+
+  /* ---------- ফিল্টার ---------- */
+  .lockrow{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .lockrow h2{margin:0}
+  .lockbtn{background:none;border:1px solid var(--line);color:var(--muted);font:inherit;font-size:.78rem;padding:4px 10px;border-radius:999px;cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:#0d1110;color:var(--ink);
+    font:inherit;font-weight:600;cursor:pointer;transition:.2s;
+  }
+  .chip.active{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 4px 14px rgba(18,128,94,.35)}
+  .resulthead{display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px;font-weight:700;color:#f3f6f4}
+  .rhr{display:flex;align-items:center;gap:8px}
+  .sortbtn{display:flex;align-items:center;gap:5px;background:#0d1110;border:1.5px solid var(--line);color:var(--gold);
+    font:inherit;font-size:.78rem;font-weight:600;padding:4px 7px;border-radius:10px;cursor:pointer;transition:.2s}
+  .sortbtn:active{background:#12201b;border-color:var(--gold)}
+  .sortbtn svg{width:22px;height:22px}
+  .sortbtn svg text{font-family:system-ui,sans-serif;font-weight:800;font-size:9px;fill:currentColor}
+  .sortbtn svg path{stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .count{background:rgba(31,179,134,.14);color:var(--green-l);padding:3px 12px;border-radius:999px;font-size:.9rem}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:.82rem;font-weight:600;color:var(--muted);text-align:left;padding:8px 6px;border-bottom:2px solid var(--line)}
+  td{padding:11px 6px;border-bottom:1px solid var(--line)}
+  td.n,th.n{width:44px;color:var(--gold);font-weight:700}
+  td.d{font-weight:600}
+  td.w{color:var(--green-l);font-weight:600;text-align:right}
+  th.w{text-align:right}
+  tbody tr:last-child td{border-bottom:none}
+  .empty{text-align:center;color:var(--muted);padding:26px 8px}
+  .empty .ic{font-size:1.8rem;display:block;margin-bottom:4px}
+  .listbox{max-height:420px;overflow:auto}
+
+  /* ---------- মোট (নিচে বামে) ---------- */
+  .totalwrap{display:flex;justify-content:flex-start}
+  .total{
+    width:min(100%,300px);border-radius:18px;padding:16px 18px;color:#fff;
+    background:linear-gradient(160deg,#0c1512,#102a21);box-shadow:var(--shadow);
+    border:1px solid var(--line);border-bottom:4px solid var(--gold);
+  }
+  .total h3{margin:0 0 10px;font-size:.98rem;font-weight:600;color:var(--gold)}
+  .total .row{display:flex;justify-content:space-between;padding:5px 0;font-size:.98rem;border-bottom:1px solid rgba(255,255,255,.08)}
+  .total .row:last-of-type{border-bottom:none}
+  .total .all{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.25)}
+  .total .all b{font-size:1.7rem;color:#fff}
+
+  .tools{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{padding:9px 14px;border-radius:12px;border:1.5px solid var(--green);background:#0d1110;color:var(--green-l);font:inherit;font-weight:600;cursor:pointer}
+  .btn:active{background:#12201b}
+  .btn.p{background:var(--green);color:#fff}
+  .note{font-size:.82rem;color:var(--muted);margin:10px 0 0}
+  footer{text-align:center;color:#5d6b65;font-size:.8rem;margin-top:6px}
+
+  /* ---------- পাসওয়ার্ড মোডাল ---------- */
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+  .ov.show{display:flex}
+  .modal{width:min(100%,340px);background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
+  .modal h3{margin:0 0 4px;font-size:1.05rem}
+  .modal p{margin:0 0 12px;color:var(--muted);font-size:.88rem}
+  .modal input{width:100%;text-align:center;letter-spacing:6px;font-size:1.2rem}
+  .err{color:#ff6b6b;font-size:.85rem;min-height:20px;margin:8px 0 4px;text-align:center}
+  .mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+  .shake{animation:sh .35s}
+  @keyframes sh{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bismillah">بسم الله الرحمن الرحيم</div>
+  <h1>নামাযের হিসাব</h1>
+  <div class="sub">প্রতিদিনের নামায সংরক্ষণ ও পর্যালোচনা</div>
+  <div class="divider"></div>
+</header>
+
+<main>
+
+  <!-- নামায সম্পাদন -->
+  <section class="card">
+    <h2>নামায সম্পাদন</h2>
+    <ol class="plist" id="plist"></ol>
+    <div class="datebar">
+      <label for="date">তারিখ</label>
+      <input type="date" id="date">
+    </div>
+    <div class="saved" id="saved">✓ সংরক্ষিত হয়েছে</div>
+  </section>
+
+  <!-- ছোট নাম (ট্যাপ করলে পাসওয়ার্ড) -->
+  <div class="owner" id="owner"><button id="ownerBtn" type="button">MD. ARIFUL ISLAM</button></div>
+
+  <!-- লুকানো ফিল্টার অংশ -->
+  <section class="card" id="filterCard" hidden>
+    <div class="lockrow">
+      <h2>ওয়াক্ত অনুযায়ী তালিকা</h2>
+      <button class="lockbtn" id="lockBtn" type="button">🔒 লক</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="result"></div>
+  </section>
+
+  <!-- মোট : নিচে বামে -->
+  <div class="totalwrap" id="totalWrap" hidden>
+    <section class="total">
+      <h3>মোট নামায</h3>
+      <div id="totalRows"></div>
+      <div class="all"><span>সর্বমোট</span><b id="totalAll">০</b></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>ব্যাকআপ</h2>
+    <div class="tools">
+      <button class="btn" id="exp">ব্যাকআপ নামান</button>
+      <button class="btn" id="imp">ব্যাকআপ লোড করুন</button>
+      <input type="file" id="file" accept=".json" hidden>
+    </div>
+    <p class="note">তথ্য শুধু এই ফোনের ব্রাউজারে জমা থাকে। ব্রাউজারের ডেটা মুছলে হিসাব মুছে যেতে পারে, তাই মাঝেমধ্যে ব্যাকআপ নিয়ে রাখুন।</p>
+  </section>
+
+  <footer>ইন্টারনেট ছাড়াই চলে</footer>
+</main>
+
+<!-- পাসওয়ার্ড বক্স -->
+<div class="ov" id="ov">
+  <form class="modal" id="pform" autocomplete="off">
+    <h3>পাসওয়ার্ড দিন</h3>
+    <p>তথ্য দেখতে পাসওয়ার্ড প্রয়োজন</p>
+    <input type="password" id="pw" inputmode="numeric" autocomplete="off" maxlength="20">
+    <div class="err" id="err"></div>
+    <div class="mbtns">
+      <button type="button" class="btn" id="pcancel">বাতিল</button>
+      <button type="submit" class="btn p">প্রবেশ</button>
+    </div>
+  </form>
+</div>
+
+<script>
+const P=[["fajr","ফজর"],["zuhr","যোহর"],["asr","আসর"],["maghrib","মাগরিব"],["isha","ইশা"],["tahajjud","তাহাজ্জুদ"]];
+const DAYS=["রবিবার","সোমবার","মঙ্গলবার","বুধবার","বৃহস্পতিবার","শুক্রবার","শনিবার"];
+const MONTHS=["জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"];
+const KEY="namaz_data_v1";
+const PASS_HASH=168657297844325;      // পাসওয়ার্ডের হ্যাশ (সরাসরি পাসওয়ার্ড কোডে লেখা নেই)
+let data={};
+try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){data={}}
+let active=null;
+let sortAsc=true;     // true = ছোট থেকে বড় (১ উপরে), false = বড় থেকে ছোট
+
+const $=id=>document.getElementById(id);
+const bn=s=>String(s).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const prettyDate=s=>{const d=parse(s);return bn(d.getDate())+" "+MONTHS[d.getMonth()]+" "+bn(d.getFullYear())};
+const dayName=s=>DAYS[parse(s).getDay()];
+const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
+const TICK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const hash=(str,seed=7)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)};
+
+/* ---------- নামায সম্পাদন ---------- */
+function renderToday(){
+  const d=$("date").value; if(!d)return;
+  const rec=data[d]||{};
+  $("plist").innerHTML=P.map(([k,n],i)=>
+    `<li><button class="prow ${rec[k]?'on':''}" data-k="${k}" aria-pressed="${!!rec[k]}">
+       <span class="serial">${bn(i+1)}</span>
+       <span class="pname">${n}</span>
+       <span class="box">${TICK}</span>
+     </button></li>`).join("");
+}
+$("plist").addEventListener("click",e=>{
+  const b=e.target.closest(".prow"); if(!b)return;
+  const d=$("date").value; if(!d)return;
+  const k=b.dataset.k;
+  data[d]=data[d]||{};
+  data[d][k]=!data[d][k];
+  if(!Object.values(data[d]).some(Boolean)) delete data[d];
+  save(); renderToday(); renderResult(); renderTotals(); flash();
+});
+$("date").addEventListener("change",renderToday);
+let t;function flash(){const s=$("saved");s.classList.add("show");clearTimeout(t);t=setTimeout(()=>s.classList.remove("show"),1200)}
+
+/* ---------- পাসওয়ার্ড ---------- */
+function openPass(){$("pw").value="";$("err").textContent="";$("ov").classList.add("show");setTimeout(()=>$("pw").focus(),50)}
+function closePass(){$("ov").classList.remove("show")}
+$("ownerBtn").onclick=openPass;
+$("pcancel").onclick=closePass;
+$("ov").addEventListener("click",e=>{if(e.target===$("ov"))closePass()});
+$("pform").addEventListener("submit",e=>{
+  e.preventDefault();
+  if(hash("namaz|"+$("pw").value.trim())===PASS_HASH){
+    closePass();
+    $("filterCard").hidden=false;
+    $("totalWrap").hidden=false;
+    $("owner").hidden=true;
+    renderChips();renderResult();
+    $("filterCard").scrollIntoView({behavior:"smooth",block:"center"});
+  }else{
+    $("err").textContent="পাসওয়ার্ড ভুল";
+    const m=$("pform");m.classList.remove("shake");void m.offsetWidth;m.classList.add("shake");
+    $("pw").value="";
+  }
+});
+$("lockBtn").onclick=()=>{active=null;$("filterCard").hidden=true;$("totalWrap").hidden=true;$("owner").hidden=false;window.scrollTo({top:0,behavior:"smooth"})};
+
+/* ---------- ফিল্টার ---------- */
+function renderChips(){
+  $("chips").innerHTML=P.map(([k,n])=>`<button class="chip ${active===k?'active':''}" data-k="${k}">${n}</button>`).join("");
+}
+$("chips").addEventListener("click",e=>{
+  const c=e.target.closest(".chip"); if(!c)return;
+  active=(active===c.dataset.k)?null:c.dataset.k;
+  renderChips(); renderResult();
+});
+function renderResult(){
+  if($("filterCard").hidden)return;
+  const box=$("result");
+  if(!active){box.innerHTML='<div class="empty"><span class="ic">🕌</span>ওয়াক্ত বেছে নিন, সেই ওয়াক্তের তারিখ ও বার এখানে দেখাবে</div>';return}
+  const name=P.find(p=>p[0]===active)[1];
+  const all=Object.keys(data).filter(d=>data[d][active]).sort();   // পুরনো → নতুন
+  const rows=sortAsc?all:all.slice().reverse();                    // সিরিয়াল সবসময় ১,২,৩... উপর থেকে নিচে
+  const arrow=sortAsc?'M18 5v14M14.5 15.5L18 19l3.5-3.5':'M18 19V5M14.5 8.5L18 5l3.5 3.5';
+  const icon=`<svg viewBox="0 0 24 24"><text x="1" y="9">A</text><text x="1" y="21">Z</text><path d="${arrow}"/></svg>`;
+  let h=`<div class="resulthead"><span>${name} নামায</span><span class="rhr"><button class="sortbtn" id="sortBtn" type="button" aria-label="A-Z ক্রম পরিবর্তন">${icon}</button><span class="count">${bn(all.length)} বার</span></span></div>`;
+  if(!rows.length){h+='<div class="empty">এখনো কোনো তথ্য নেই</div>'}
+  else{
+    h+=`<div class="listbox"><table><thead><tr><th class="n">ক্রম</th><th>তারিখ</th><th class="w">বার</th></tr></thead><tbody>`+
+      rows.map((d,i)=>`<tr><td class="n">${bn(i+1)}</td><td class="d">${prettyDate(d)}</td><td class="w">${dayName(d)}</td></tr>`).join("")+
+      `</tbody></table></div>`;
+  }
+  box.innerHTML=h;
+}
+$("result").addEventListener("click",e=>{
+  if(e.target.closest("#sortBtn")){sortAsc=!sortAsc;renderResult();}
+});
+
+/* ---------- মোট ---------- */
+function renderTotals(){
+  const c={};P.forEach(([k])=>c[k]=0);let all=0;
+  Object.values(data).forEach(r=>P.forEach(([k])=>{if(r[k]){c[k]++;all++}}));
+  $("totalRows").innerHTML=P.map(([k,n])=>`<div class="row"><span>${n}</span><b>${bn(c[k])}</b></div>`).join("");
+  $("totalAll").textContent=bn(all);
+}
+
+/* ---------- ব্যাকআপ ---------- */
+$("exp").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download="namaz-backup-"+iso(new Date())+".json";a.click();
+};
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{
+    const o=JSON.parse(r.result);
+    if(confirm("ব্যাকআপের তথ্য বর্তমান তথ্যের সাথে যোগ করবেন?")){
+      Object.keys(o).forEach(d=>data[d]=Object.assign(data[d]||{},o[d]));
+      save();renderToday();renderResult();renderTotals();
+    }
+  }catch(_){alert("ফাইলটি সঠিক নয়")}};
+  r.readAsText(f);e.target.value="";
+};
+
+$("date").value=iso(new Date());
+renderToday();renderTotals();
+
+/* অফলাইন সাপোর্ট (PWA) */
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
