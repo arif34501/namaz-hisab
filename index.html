@@ -174,6 +174,23 @@
   .mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
   .shake{animation:sh .35s}
   @keyframes sh{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+  /* ---------- Date ড্রপডাউন ---------- */
+  .dhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .dtoggle{display:flex;align-items:center;gap:8px;background:none;border:0;font:inherit;font-size:1.08rem;font-weight:700;color:#f3f6f4;cursor:pointer;padding:4px 0}
+  .dtoggle::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--gold)}
+  .dtoggle .chev{width:18px;height:18px;stroke:var(--gold);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+  .dtoggle.open .chev{transform:rotate(180deg)}
+  .dright{display:flex;align-items:center;gap:8px}
+  .dlist{list-style:none;margin:12px 0 0;padding:0;max-height:300px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .ditem{border-bottom:1px solid var(--line)}
+  .ditem:last-child{border-bottom:none}
+  .drow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+  .dinfo{flex:1;display:flex;flex-direction:column;min-width:0}
+  .dinfo b{font-size:1.02rem;color:var(--ink);transition:color .2s}
+  .dinfo small{color:var(--muted);font-size:.78rem}
+  .drow.open .dinfo b{color:var(--yellow)}
+  .dnum{color:var(--green-l);font-weight:700;font-size:.9rem}
+  .dsub{padding:0 0 6px 8px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -210,6 +227,15 @@
     </div>
     <div class="chips" id="chips"></div>
     <div id="result"></div>
+  </section>
+
+  <!-- Date ড্রপডাউন (পাসওয়ার্ডের ভেতরে) -->
+  <section class="card" id="dateCard" hidden>
+    <div class="dhead">
+      <button class="dtoggle" id="dateToggle" type="button" aria-expanded="false">Date <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <span class="dright"><button class="sortbtn" id="dateSort" type="button" aria-label="A-Z ক্রম পরিবর্তন"></button><span class="count" id="dateCount"></span></span>
+    </div>
+    <div id="dateBody"></div>
   </section>
 
   <!-- গত ২৪ ঘণ্টার টিক : ভুল হলে এখান থেকে মুছুন -->
@@ -319,6 +345,7 @@ $("pform").addEventListener("submit",e=>{
   if(hash("namaz|"+$("pw").value.trim())===PASS_HASH){
     closePass();
     $("filterCard").hidden=false;
+    $("dateCard").hidden=false;
     $("recentCard").hidden=false;
     $("totalWrap").hidden=false;
     $("owner").hidden=true;
@@ -330,7 +357,7 @@ $("pform").addEventListener("submit",e=>{
     $("pw").value="";
   }
 });
-$("lockBtn").onclick=()=>{active=null;$("filterCard").hidden=true;$("recentCard").hidden=true;$("totalWrap").hidden=true;$("owner").hidden=false;window.scrollTo({top:0,behavior:"smooth"})};
+$("lockBtn").onclick=()=>{active=null;dateOpen=false;openDate=null;$("filterCard").hidden=true;$("dateCard").hidden=true;$("recentCard").hidden=true;$("totalWrap").hidden=true;$("owner").hidden=false;window.scrollTo({top:0,behavior:"smooth"})};
 
 /* ---------- ফিল্টার ---------- */
 function renderChips(){
@@ -342,6 +369,7 @@ $("chips").addEventListener("click",e=>{
   renderChips(); renderResult();
 });
 function renderResult(){
+  renderDates();
   if($("filterCard").hidden)return;
   const box=$("result");
   if(!active){box.innerHTML='<div class="empty"><span class="ic">🕌</span>ওয়াক্ত বেছে নিন, সেই ওয়াক্তের তারিখ ও বার এখানে দেখাবে</div>';return}
@@ -397,6 +425,37 @@ $("recentList").addEventListener("click",e=>{
 });
 $("recentSort").addEventListener("click",()=>{recentAsc=!recentAsc;renderRecent();});
 setInterval(renderRecent,60000);
+
+/* ---------- Date ড্রপডাউন ---------- */
+let dateOpen=false;      // ড্রপডাউন খোলা কিনা
+let dateAsc=true;        // true = পুরনো তারিখ আগে (১ উপরে), false = নতুন তারিখ আগে
+let openDate=null;       // যে তারিখে ক্লিক করা হয়েছে
+function renderDates(){
+  if($("dateCard").hidden)return;
+  const all=Object.keys(data).filter(d=>data[d]&&P.some(([k])=>data[d][k])).sort();   // শুধু যেসব তারিখে অন্তত একটি টিক আছে
+  const rows=dateAsc?all:all.slice().reverse();
+  if(openDate&&!all.includes(openDate))openDate=null;
+  $("dateSort").innerHTML=sortIcon(dateAsc);
+  $("dateCount").textContent=bn(all.length)+" দিন";
+  $("dateToggle").classList.toggle("open",dateOpen);
+  $("dateToggle").setAttribute("aria-expanded",dateOpen);
+  const box=$("dateBody");
+  if(!dateOpen){box.innerHTML="";return}
+  if(!rows.length){box.innerHTML='<div class="empty">এখনো কোনো তথ্য নেই</div>';return}
+  box.innerHTML='<ul class="dlist">'+rows.map((d,i)=>{
+    const done=P.filter(([k])=>data[d][k]);
+    const op=openDate===d;
+    return `<li class="ditem"><button class="drow ${op?'open':''}" type="button" data-d="${d}" aria-expanded="${op}"><span class="rn">${bn(i+1)}</span><span class="dinfo"><b>${prettyDate(d)}</b><small>${dayName(d)}</small></span><span class="dnum">${bn(done.length)}/${bn(P.length)}</span></button>`+
+      (op?`<ul class="rlist dsub">${done.map(([,n],j)=>`<li class="ritem"><span class="rn">${bn(j+1)}</span><span class="rinfo"><b>${n}</b></span></li>`).join("")}</ul>`:"")+`</li>`;
+  }).join("")+'</ul>';
+}
+$("dateToggle").addEventListener("click",()=>{dateOpen=!dateOpen;renderDates();});
+$("dateSort").addEventListener("click",()=>{dateAsc=!dateAsc;renderDates();});
+$("dateBody").addEventListener("click",e=>{
+  const b=e.target.closest(".drow"); if(!b)return;
+  openDate=(openDate===b.dataset.d)?null:b.dataset.d;
+  renderDates();
+});
 
 /* ---------- মোট ---------- */
 function renderTotals(){
