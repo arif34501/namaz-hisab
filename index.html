@@ -131,6 +131,18 @@
   .empty .ic{font-size:1.8rem;display:block;margin-bottom:4px}
   .listbox{max-height:420px;overflow:auto}
 
+  /* ২৪ ঘণ্টার তালিকা */
+  .rlist{list-style:none;margin:0;padding:0}
+  .ritem{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .ritem:last-child{border-bottom:none}
+  .rn{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--card2);border:1px solid var(--line);color:var(--gold);font-weight:700;font-size:.9rem}
+  .rinfo{flex:1;display:flex;flex-direction:column;min-width:0}
+  .rinfo b{color:var(--yellow);font-size:1.02rem}
+  .rinfo small{color:var(--muted);font-size:.78rem}
+  .del{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;background:#1a0e0e;border:1.5px solid #6b2a2a;color:#ff7b7b;padding:0;border-radius:10px;cursor:pointer}
+  .del svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  .del:active{background:#2a1212}
+
   /* ---------- মোট (নিচে বামে) ---------- */
   .totalwrap{display:flex;justify-content:flex-start}
   .total{
@@ -200,6 +212,16 @@
     <div id="result"></div>
   </section>
 
+  <!-- গত ২৪ ঘণ্টার টিক : ভুল হলে এখান থেকে মুছুন -->
+  <section class="card" id="recentCard" hidden>
+    <div class="lockrow" style="margin-bottom:8px">
+      <h2>আজকের তালিকা</h2>
+      <button class="sortbtn" id="recentSort" type="button" aria-label="A-Z ক্রম পরিবর্তন"></button>
+    </div>
+    <p class="note" style="margin:-4px 0 8px">শুধু গত ২৪ ঘণ্টায় দেওয়া টিক এখানে থাকে। ভুল হলে মুছে ফেলুন, তারপর মূল পেজ থেকে আবার টিক দিন।</p>
+    <div id="recentList"></div>
+  </section>
+
   <!-- মোট : নিচে বামে -->
   <div class="totalwrap" id="totalWrap" hidden>
     <section class="total">
@@ -246,6 +268,11 @@ let data={};
 try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){data={}}
 let active=null;
 let sortAsc=true;     // true = ছোট থেকে বড় (১ উপরে), false = বড় থেকে ছোট
+const LOGKEY="namaz_log_v1";          // কোন টিক কখন পড়েছে তার তালিকা (২৪ ঘণ্টার মুছে ফেলার জন্য)
+const DAY_MS=24*60*60*1000;
+let log=[];
+try{log=JSON.parse(localStorage.getItem(LOGKEY))||[]}catch(e){log=[]}
+const saveLog=()=>{log=log.filter(x=>Date.now()-x.t<2*DAY_MS);localStorage.setItem(LOGKEY,JSON.stringify(log))};
 
 const $=id=>document.getElementById(id);
 const bn=s=>String(s).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
@@ -272,10 +299,11 @@ $("plist").addEventListener("click",e=>{
   const b=e.target.closest(".prow"); if(!b)return;
   const d=$("date").value; if(!d)return;
   const k=b.dataset.k;
+  if(data[d]&&data[d][k]) return;          // একবার টিক পড়লে এখান থেকে আর তোলা যাবে না
   data[d]=data[d]||{};
-  data[d][k]=!data[d][k];
-  if(!Object.values(data[d]).some(Boolean)) delete data[d];
-  save(); renderToday(); renderResult(); renderTotals(); flash();
+  data[d][k]=true;
+  log.push({d,k,t:Date.now()});
+  save(); saveLog(); renderToday(); renderResult(); renderTotals(); renderRecent(); flash();
 });
 $("date").addEventListener("change",renderToday);
 let t;function flash(){const s=$("saved");s.classList.add("show");clearTimeout(t);t=setTimeout(()=>s.classList.remove("show"),1200)}
@@ -291,9 +319,10 @@ $("pform").addEventListener("submit",e=>{
   if(hash("namaz|"+$("pw").value.trim())===PASS_HASH){
     closePass();
     $("filterCard").hidden=false;
+    $("recentCard").hidden=false;
     $("totalWrap").hidden=false;
     $("owner").hidden=true;
-    renderChips();renderResult();
+    renderChips();renderResult();renderRecent();
     $("filterCard").scrollIntoView({behavior:"smooth",block:"center"});
   }else{
     $("err").textContent="পাসওয়ার্ড ভুল";
@@ -301,7 +330,7 @@ $("pform").addEventListener("submit",e=>{
     $("pw").value="";
   }
 });
-$("lockBtn").onclick=()=>{active=null;$("filterCard").hidden=true;$("totalWrap").hidden=true;$("owner").hidden=false;window.scrollTo({top:0,behavior:"smooth"})};
+$("lockBtn").onclick=()=>{active=null;$("filterCard").hidden=true;$("recentCard").hidden=true;$("totalWrap").hidden=true;$("owner").hidden=false;window.scrollTo({top:0,behavior:"smooth"})};
 
 /* ---------- ফিল্টার ---------- */
 function renderChips(){
@@ -333,6 +362,41 @@ function renderResult(){
 $("result").addEventListener("click",e=>{
   if(e.target.closest("#sortBtn")){sortAsc=!sortAsc;renderResult();}
 });
+
+/* ---------- ২৪ ঘণ্টার টিক তালিকা (ভুল মুছতে) ---------- */
+const TRASH='<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+let recentAsc=true;     // true = পুরনো টিক আগে (১ উপরে), false = নতুন টিক আগে
+const sortIcon=asc=>`<svg viewBox="0 0 24 24"><text x="1" y="9">A</text><text x="1" y="21">Z</text><path d="${asc?'M18 5v14M14.5 15.5L18 19l3.5-3.5':'M18 19V5M14.5 8.5L18 5l3.5 3.5'}"/></svg>`;
+function timeStr(t){
+  const d=new Date(t);let h=d.getHours();const m=String(d.getMinutes()).padStart(2,"0");
+  const p=h>=4&&h<6?"ভোর":h>=6&&h<12?"সকাল":h>=12&&h<15?"দুপুর":h>=15&&h<17?"বিকাল":h>=17&&h<19?"সন্ধ্যা":"রাত";
+  h=h%12||12;
+  return p+" "+bn(h)+":"+bn(m);
+}
+function renderRecent(){
+  if($("recentCard").hidden)return;
+  $("recentSort").innerHTML=sortIcon(recentAsc);
+  const now=Date.now();
+  const items=log.filter(x=>now-x.t<DAY_MS&&data[x.d]&&data[x.d][x.k]).sort((a,b)=>recentAsc?a.t-b.t:b.t-a.t);
+  const box=$("recentList");
+  if(!items.length){box.innerHTML='<div class="empty">গত ২৪ ঘণ্টায় কোনো টিক নেই</div>';return}
+  box.innerHTML='<ul class="rlist">'+items.map((x,i)=>{
+    const name=P.find(p=>p[0]===x.k)[1];
+    const left=Math.max(1,Math.ceil((DAY_MS-(now-x.t))/3600000));
+    return `<li class="ritem"><span class="rn">${bn(i+1)}</span>
+      <span class="rinfo"><b>${name}</b><small>${prettyDate(x.d)} · টিক ${timeStr(x.t)} · বাকি ${bn(left)} ঘণ্টা</small></span>
+      <button class="del" type="button" aria-label="মুছুন" title="মুছুন" data-t="${x.t}" data-k="${x.k}" data-d="${x.d}">${TRASH}</button></li>`}).join("")+'</ul>';
+}
+$("recentList").addEventListener("click",e=>{
+  const b=e.target.closest(".del"); if(!b)return;
+  if(!confirm("এই টিকটি মুছে ফেলবেন?"))return;
+  const {t,k,d}=b.dataset;
+  if(data[d]){delete data[d][k]; if(!Object.values(data[d]).some(Boolean)) delete data[d];}
+  log=log.filter(x=>!(String(x.t)===t&&x.k===k&&x.d===d));
+  save(); saveLog(); renderToday(); renderResult(); renderTotals(); renderRecent();
+});
+$("recentSort").addEventListener("click",()=>{recentAsc=!recentAsc;renderRecent();});
+setInterval(renderRecent,60000);
 
 /* ---------- মোট ---------- */
 function renderTotals(){
