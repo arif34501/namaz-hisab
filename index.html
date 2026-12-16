@@ -191,6 +191,24 @@
   .drow.open .dinfo b{color:var(--yellow)}
   .dnum{color:var(--green-l);font-weight:700;font-size:.9rem}
   .dsub{padding:0 0 6px 8px}
+  /* সংখ্যা ফিল্টার ও তারিখ রেঞ্জ */
+  .dhead{flex-wrap:nowrap;gap:6px}
+  .dhead .dtoggle,.dhead .sortbtn{flex:none}
+  .dhead .count{flex:none;white-space:nowrap;font-size:.8rem;padding:3px 9px}
+  .dinfo b.pn{color:var(--yellow)}
+  .numf{position:relative;flex:1 1 0;min-width:0;display:flex;justify-content:center}
+  .ntoggle{display:flex;align-items:center;justify-content:center;gap:6px;min-width:52px;height:34px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:#0d1110;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+  .ntoggle.on{border-color:var(--green);color:var(--yellow)}
+  .ntoggle .chev{width:14px;height:14px;stroke:var(--gold);fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+  .ntoggle.open .chev{transform:rotate(180deg)}
+  .nmenu{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;list-style:none;margin:0;padding:6px;min-width:80px;background:var(--card2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+  .nmenu button{display:block;width:100%;padding:8px 12px;background:none;border:0;border-radius:8px;font:inherit;font-weight:700;color:var(--ink);text-align:center;cursor:pointer}
+  .nmenu button.active{background:var(--green);color:#fff}
+  .dmeta{display:flex;justify-content:flex-end;margin-top:8px}
+  .rangebar{display:flex;gap:8px;margin-top:12px}
+  .rfield{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted)}
+  .rfield select{font:inherit;font-size:.88rem;color:var(--ink);background:#0d1110;border:1.5px solid var(--line);border-radius:12px;padding:9px 8px;width:100%;min-width:0}
+  .rfield select:focus{outline:none;border-color:var(--green-l);box-shadow:0 0 0 3px rgba(31,179,134,.15)}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -233,7 +251,14 @@
   <section class="card" id="dateCard" hidden>
     <div class="dhead">
       <button class="dtoggle" id="dateToggle" type="button" aria-expanded="false">Date <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-      <span class="dright"><button class="sortbtn" id="dateSort" type="button" aria-label="A-Z ক্রম পরিবর্তন"></button><span class="count" id="dateCount"></span></span>
+      <div class="numf" id="numFilter">
+        <button class="ntoggle" id="numToggle" type="button" aria-expanded="false" aria-label="কয়টি নামায পড়া হয়েছে"><span id="numLabel">ওয়াক্ত</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+        <ul class="nmenu" id="numMenu" hidden>
+          <li><button type="button" data-n="0">ওয়াক্ত</button></li><li><button type="button" data-n="1">ফজর</button></li><li><button type="button" data-n="2">যোহর</button></li><li><button type="button" data-n="3">আসর</button></li><li><button type="button" data-n="4">মাগরিব</button></li><li><button type="button" data-n="5">ইশা</button></li><li><button type="button" data-n="6">তাহাজ্জুদ</button></li>
+        </ul>
+      </div>
+      <button class="sortbtn" id="dateSort" type="button" aria-label="A-Z ক্রম পরিবর্তন"></button>
+      <span class="count" id="dateCount"></span>
     </div>
     <div id="dateBody"></div>
   </section>
@@ -357,7 +382,7 @@ $("pform").addEventListener("submit",e=>{
     $("pw").value="";
   }
 });
-$("lockBtn").onclick=()=>{active=null;dateOpen=false;openDate=null;$("filterCard").hidden=true;$("dateCard").hidden=true;$("recentCard").hidden=true;$("totalWrap").hidden=true;$("owner").hidden=false;window.scrollTo({top:0,behavior:"smooth"})};
+$("lockBtn").onclick=()=>{active=null;dateOpen=false;openDate=null;numSel=null;numOpen=false;fromSel=null;toSel=null;$("filterCard").hidden=true;$("dateCard").hidden=true;$("recentCard").hidden=true;$("totalWrap").hidden=true;$("owner").hidden=false;window.scrollTo({top:0,behavior:"smooth"})};
 
 /* ---------- ফিল্টার ---------- */
 function renderChips(){
@@ -430,29 +455,76 @@ setInterval(renderRecent,60000);
 let dateOpen=false;      // ড্রপডাউন খোলা কিনা
 let dateAsc=true;        // true = পুরনো তারিখ আগে (১ উপরে), false = নতুন তারিখ আগে
 let openDate=null;       // যে তারিখে ক্লিক করা হয়েছে
+let numSel=null;         // ১-৬ ফিল্টার: শুধু যেসব দিনে ঠিক এতগুলো নামায পড়া হয়েছে
+let numOpen=false;       // সংখ্যার ড্রপডাউন খোলা কিনা
+let fromSel=null;        // Start Date (null = প্রথম টিক দেওয়া তারিখ)
+let toSel=null;          // Last Date (null = সর্বশেষ টিক দেওয়া তারিখ)
+const allDates=()=>Object.keys(data).filter(d=>data[d]&&P.some(([k])=>data[d][k])).sort();
+const doneCount=d=>P.filter(([k])=>data[d][k]).length;
 function renderDates(){
   if($("dateCard").hidden)return;
-  const all=Object.keys(data).filter(d=>data[d]&&P.some(([k])=>data[d][k])).sort();   // শুধু যেসব তারিখে অন্তত একটি টিক আছে
-  const rows=dateAsc?all:all.slice().reverse();
-  if(openDate&&!all.includes(openDate))openDate=null;
+  const all=allDates();                                   // পুরনো → নতুন (যেসব তারিখে অন্তত একটি টিক আছে)
+  const first=all[0],last=all[all.length-1];
+  if(fromSel&&!all.includes(fromSel))fromSel=null;
+  if(toSel&&!all.includes(toSel))toSel=null;
+  let from=fromSel||first,to=toSel||last;
+  if(from>to){fromSel=toSel=null;from=first;to=last}
+  const inRange=all.filter(d=>d>=from&&d<=to);
+  const shown=numSel?inRange.filter(d=>data[d][P[numSel-1][0]]):inRange;   // ১=ফজর, ২=যোহর, ৩=আসর, ৪=মাগরিব, ৫=ইশা, ৬=তাহাজ্জুদ: শুধু সেই ওয়াক্ত পড়া দিন
+  const rows=dateAsc?shown:shown.slice().reverse();
+  if(openDate&&!rows.includes(openDate))openDate=null;
+  $("numLabel").textContent=numSel?P[numSel-1][1]:"ওয়াক্ত";
+  $("numToggle").classList.toggle("on",!!numSel);
+  $("numToggle").classList.toggle("open",numOpen);
+  $("numToggle").setAttribute("aria-expanded",numOpen);
+  $("numMenu").hidden=!numOpen;
+  $("numMenu").querySelectorAll("button").forEach(b=>b.classList.toggle("active",Number(b.dataset.n)===(numSel||0)));
   $("dateSort").innerHTML=sortIcon(dateAsc);
-  $("dateCount").textContent=bn(all.length)+" দিন";
+  $("dateCount").textContent=bn(shown.length)+" দিন";
   $("dateToggle").classList.toggle("open",dateOpen);
   $("dateToggle").setAttribute("aria-expanded",dateOpen);
   const box=$("dateBody");
   if(!dateOpen){box.innerHTML="";return}
-  if(!rows.length){box.innerHTML='<div class="empty">এখনো কোনো তথ্য নেই</div>';return}
-  box.innerHTML='<ul class="dlist">'+rows.map((d,i)=>{
+  if(!all.length){box.innerHTML='<div class="empty">এখনো কোনো তথ্য নেই</div>';return}
+  const opt=(d,sel)=>`<option value="${d}" ${d===sel?'selected':''}>${prettyDate(d)}</option>`;
+  let h=`<div class="rangebar">
+    <label class="rfield">Start Date<select id="fromSel">${all.filter(d=>d<=to).map(d=>opt(d,from)).join("")}</select></label>
+    <label class="rfield">Last Date<select id="toSel">${all.filter(d=>d>=from).map(d=>opt(d,to)).join("")}</select></label>
+  </div>`;
+  if(!rows.length){
+    h+='<div class="empty">'+(numSel?'এই সংখ্যার কোনো দিন নেই':'এখনো কোনো তথ্য নেই')+'</div>';
+    box.innerHTML=h;return;
+  }
+  h+='<ul class="dlist">'+rows.map((d,i)=>{
     const done=P.filter(([k])=>data[d][k]);
     const op=openDate===d;
-    return `<li class="ditem"><button class="drow ${op?'open':''}" type="button" data-d="${d}" aria-expanded="${op}"><span class="rn">${bn(i+1)}</span><span class="dinfo"><b>${prettyDate(d)}</b><small>${dayName(d)}</small></span><span class="dnum">${bn(done.length)}/${bn(P.length)}</span></button>`+
+    if(numSel)return `<li class="ditem"><div class="drow" style="cursor:default"><span class="rn">${bn(i+1)}</span><span class="dinfo"><b class="pn">${P[numSel-1][1]}</b><small>${prettyDate(d)} · ${dayName(d)}</small></span></div></li>`;   // ওয়াক্ত দেখার সময় তারিখে ট্যাপ করলে কিছু খোলে না
+    return `<li class="ditem"><button class="drow ${op?'open':''}" type="button" data-d="${d}" aria-expanded="${op}"><span class="rn">${bn(i+1)}</span><span class="dinfo">${numSel?`<b class="pn">${P[numSel-1][1]}</b><small>${prettyDate(d)} · ${dayName(d)}</small>`:`<b>${prettyDate(d)}</b><small>${dayName(d)}</small>`}</span><span class="dnum">${bn(done.length)}/${bn(P.length)}</span></button>`+
       (op?`<ul class="rlist dsub">${done.map(([,n],j)=>`<li class="ritem"><span class="rn">${bn(j+1)}</span><span class="rinfo"><b>${n}</b></span></li>`).join("")}</ul>`:"")+`</li>`;
   }).join("")+'</ul>';
+  box.innerHTML=h;
 }
 $("dateToggle").addEventListener("click",()=>{dateOpen=!dateOpen;renderDates();});
 $("dateSort").addEventListener("click",()=>{dateAsc=!dateAsc;renderDates();});
+$("numToggle").addEventListener("click",e=>{e.stopPropagation();numOpen=!numOpen;renderDates();});
+$("numMenu").addEventListener("click",e=>{
+  e.stopPropagation();
+  const m=e.target.closest("button[data-n]"); if(!m)return;
+  const n=Number(m.dataset.n);
+  numSel=(n===0||numSel===n)?null:n;       // একই সংখ্যায় আবার ট্যাপ করলে ফিল্টার বন্ধ
+  numOpen=false;dateOpen=true;openDate=null;
+  renderDates();
+});
+document.addEventListener("click",()=>{if(numOpen){numOpen=false;renderDates();}});   // বাইরে ট্যাপ করলে বন্ধ
+$("dateBody").addEventListener("change",e=>{
+  const all=allDates(); if(!all.length)return;
+  if(e.target.id==="fromSel"){fromSel=(e.target.value===all[0])?null:e.target.value}
+  else if(e.target.id==="toSel"){toSel=(e.target.value===all[all.length-1])?null:e.target.value}
+  else return;
+  openDate=null;renderDates();
+});
 $("dateBody").addEventListener("click",e=>{
-  const b=e.target.closest(".drow"); if(!b)return;
+  const b=e.target.closest(".drow"); if(!b||numSel)return;
   openDate=(openDate===b.dataset.d)?null:b.dataset.d;
   renderDates();
 });
